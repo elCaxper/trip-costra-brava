@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Costa Brava 2026 · Nuestro viaje</title>
+
+<!-- ===== Mapa: Leaflet (gratis, sin clave) ===== -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+/* ============================================================
+   PALETA MEDITERRÁNEA  (cambia aquí los colores si quieres)
+   ============================================================ */
+:root{
+  --mar-profundo:#0e4d6b;
+  --mar:#1f7a99;
+  --turquesa:#37b3ac;
+  --arena:#f3e6cf;
+  --arena-clara:#faf4e9;
+  --terracota:#e07a5f;
+  --coral:#e76f51;
+  --dorado:#e9a23b;
+  --texto:#163b42;
+  --texto-suave:#4d6e74;
+  --blanco:#ffffff;
+  --sombra:0 14px 40px -18px rgba(14,77,107,.45);
+  --radio:18px;
+  --fuente-titulo:"Georgia","Times New Roman",serif;
+  --fuente-texto:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--fuente-texto);
+  color:var(--texto);
+  background:var(--arena-clara);
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ============================================================
+   CABECERA (HERO) con mar y olas animadas
+   ============================================================ */
+.hero{
+  position:relative;
+  min-height:72vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  color:#fff;
+  overflow:hidden;
+  background:linear-gradient(180deg,#bfe6f0 0%,#5fbfcf 35%,var(--mar) 70%,var(--mar-profundo) 100%);
+}
+.hero__sun{
+  position:absolute;
+  top:14%;left:50%;
+  width:120px;height:120px;
+  transform:translateX(-50%);
+  background:radial-gradient(circle,#fff6d8 0%,#ffe79a 45%,rgba(255,231,154,0) 70%);
+  border-radius:50%;
+  animation:glow 6s ease-in-out infinite;
+}
+@keyframes glow{0%,100%{opacity:.85;transform:translateX(-50%) scale(1)}50%{opacity:1;transform:translateX(-50%) scale(1.07)}}
+
+.hero__content{position:relative;z-index:3;padding:0 24px;animation:subir 1.1s cubic-bezier(.2,.7,.2,1) both}
+.hero__eyebrow{
+  text-transform:uppercase;letter-spacing:.42em;font-size:.72rem;font-weight:700;
+  opacity:.9;margin-bottom:18px;padding-left:.42em;
+}
+.hero__title{
+  font-family:var(--fuente-titulo);
+  font-size:clamp(2.6rem,8vw,5.4rem);
+  font-weight:700;line-height:1.02;
+  text-shadow:0 4px 24px rgba(0,40,60,.35);
+}
+.hero__subtitle{
+  margin-top:18px;font-size:clamp(1rem,2.4vw,1.35rem);
+  font-weight:400;opacity:.96;text-shadow:0 2px 10px rgba(0,40,60,.3);
+}
+.hero__base{
+  margin-top:26px;display:inline-flex;align-items:center;gap:9px;
+  background:rgba(255,255,255,.18);backdrop-filter:blur(6px);
+  border:1px solid rgba(255,255,255,.35);
+  padding:9px 20px;border-radius:999px;font-size:.95rem;font-weight:600;
+}
+.hero__scroll{
+  position:absolute;bottom:96px;z-index:3;
+  font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;opacity:.85;
+  animation:flotar 2.2s ease-in-out infinite;
+}
+@keyframes flotar{0%,100%{transform:translateY(0)}50%{transform:translateY(9px)}}
+@keyframes subir{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:translateY(0)}}
+
+/* Olas SVG animadas */
+.waves{position:absolute;bottom:-1px;left:0;width:100%;height:90px;z-index:2}
+.waves use{animation:olas 9s cubic-bezier(.55,.5,.45,.5) infinite}
+.waves use:nth-child(1){animation-delay:-2s;animation-duration:8s;opacity:.5}
+.waves use:nth-child(2){animation-delay:-3s;animation-duration:11s;opacity:.35}
+.waves use:nth-child(3){animation-delay:-4s;animation-duration:14s;opacity:1}
+@keyframes olas{from{transform:translateX(-90px)}to{transform:translateX(85px)}}
+
+/* ============================================================
+   LÍNEA DE TIEMPO (sticky)
+   ============================================================ */
+.timeline{
+  position:sticky;top:0;z-index:500;
+  background:rgba(250,244,233,.92);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(14,77,107,.12);
+  box-shadow:0 6px 22px -16px rgba(14,77,107,.5);
+}
+.timeline__track{
+  display:flex;gap:8px;overflow-x:auto;padding:14px 18px;
+  max-width:1180px;margin:0 auto;
+  scrollbar-width:thin;scroll-snap-type:x proximity;
+}
+.timeline__track::-webkit-scrollbar{height:6px}
+.timeline__track::-webkit-scrollbar-thumb{background:rgba(14,77,107,.25);border-radius:10px}
+
+.day-chip{
+  flex:0 0 auto;scroll-snap-align:center;
+  border:1.5px solid rgba(14,77,107,.18);
+  background:var(--blanco);
+  border-radius:14px;
+  padding:9px 15px;min-width:118px;
+  cursor:pointer;text-align:left;
+  transition:transform .25s ease,box-shadow .25s ease,border-color .25s,background .25s;
+  font-family:inherit;color:var(--texto);
+}
+.day-chip:hover{transform:translateY(-3px);box-shadow:var(--sombra);border-color:var(--turquesa)}
+.day-chip__n{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mar)}
+.day-chip__date{font-size:.82rem;font-weight:600}
+.day-chip__title{font-size:.74rem;color:var(--texto-suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+.day-chip.active{
+  background:linear-gradient(135deg,var(--mar) 0%,var(--turquesa) 100%);
+  border-color:transparent;color:#fff;transform:translateY(-3px);box-shadow:var(--sombra);
+}
+.day-chip.active .day-chip__n,
+.day-chip.active .day-chip__title{color:rgba(255,255,255,.92)}
+
+/* ============================================================
+   CONTENIDO DEL DÍA
+   ============================================================ */
+.layout{
+  max-width:1180px;margin:0 auto;padding:34px 18px 70px;
+  display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start;
+}
+.col-info{min-width:0}
+
+.day-head{margin-bottom:20px}
+.day-head__tag{
+  display:inline-block;background:var(--terracota);color:#fff;
+  font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  padding:5px 13px;border-radius:999px;margin-bottom:12px;
+}
+.day-head__title{font-family:var(--fuente-titulo);font-size:clamp(1.7rem,4vw,2.5rem);line-height:1.1;color:var(--mar-profundo)}
+.day-head__meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.meta-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  background:#fff;border:1px solid rgba(14,77,107,.14);
+  padding:6px 13px;border-radius:999px;font-size:.83rem;color:var(--texto-suave);
+}
+.day-head__objetivo{margin-top:14px;font-size:1rem;color:var(--texto-suave);font-style:italic}
+
+.bloque{
+  background:#fff;border-radius:var(--radio);padding:20px 22px;margin-bottom:16px;
+  box-shadow:0 10px 30px -22px rgba(14,77,107,.5);
+  border:1px solid rgba(14,77,107,.06);
+}
+.bloque__head{display:flex;align-items:center;gap:11px;margin-bottom:9px}
+.bloque__icon{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
+  font-size:1.2rem;flex:0 0 auto;
+}
+.bloque--manana .bloque__icon{background:#fdebcf;color:var(--dorado)}
+.bloque--tarde  .bloque__icon{background:#dff0ee;color:var(--mar)}
+.bloque__label{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--texto-suave)}
+.bloque__title{font-size:1.12rem;font-weight:700;color:var(--mar-profundo)}
+.bloque__text{font-size:.97rem;color:var(--texto)}
+
+/* Alternativas plegables */
+.alt{background:transparent;margin-top:4px}
+.alt summary{
+  list-style:none;cursor:pointer;
+  display:flex;align-items:center;gap:9px;
+  font-weight:700;color:var(--mar);font-size:.92rem;
+  padding:13px 16px;background:#eef6f5;border-radius:12px;
+  border:1px dashed rgba(31,122,153,.4);
+  transition:background .2s;
+}
+.alt summary::-webkit-details-marker{display:none}
+.alt summary:hover{background:#e3f0ef}
+.alt summary .chev{transition:transform .25s ease;margin-left:auto}
+.alt[open] summary .chev{transform:rotate(180deg)}
+.alt__body{
+  padding:14px 16px 4px;font-size:.93rem;color:var(--texto-suave);
+  animation:desplegar .35s ease;
+}
+@keyframes desplegar{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+/* Animación al cambiar de día */
+.fade-day{animation:entrarDia .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes entrarDia{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+
+/* Mapa */
+.col-map{position:sticky;top:84px}
+#map{
+  height:62vh;min-height:420px;width:100%;
+  border-radius:var(--radio);box-shadow:var(--sombra);
+  border:4px solid #fff;
+}
+.leaflet-popup-content{font-family:var(--fuente-texto);font-size:.92rem;margin:14px 16px}
+.popup{max-width:250px}
+.popup b{font-size:1rem;color:var(--mar-profundo);line-height:1.25;display:block}
+.popup-tipo{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--texto-suave);font-weight:700;margin:3px 0 8px}
+.popup-desc{font-size:.87rem;color:var(--texto);margin:0 0 11px;line-height:1.5}
+.popup-link{
+  display:inline-flex;align-items:center;gap:6px;text-decoration:none;
+  background:linear-gradient(135deg,var(--mar) 0%,var(--turquesa) 100%);
+  color:#fff !important;font-weight:700;font-size:.82rem;
+  padding:8px 13px;border-radius:10px;transition:transform .15s,opacity .15s;
+}
+.popup-link:hover{transform:translateY(-1px);opacity:.94}
+
+.legend{
+  display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;
+  background:#fff;padding:12px 16px;border-radius:14px;
+  box-shadow:0 10px 30px -24px rgba(14,77,107,.5);font-size:.82rem;
+}
+.legend span{display:inline-flex;align-items:center;gap:7px;color:var(--texto-suave)}
+.dot{width:13px;height:13px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+
+/* Navegación inferior */
+.nav-btns{display:flex;justify-content:space-between;gap:12px;margin-top:24px}
+.nav-btn{
+  flex:1;border:none;cursor:pointer;font-family:inherit;font-size:.95rem;font-weight:700;
+  padding:14px 18px;border-radius:13px;color:#fff;
+  background:linear-gradient(135deg,var(--mar) 0%,var(--turquesa) 100%);
+  transition:transform .2s,box-shadow .2s,opacity .2s;
+  box-shadow:0 10px 24px -14px rgba(14,77,107,.7);
+}
+.nav-btn:hover:not(:disabled){transform:translateY(-2px)}
+.nav-btn:disabled{opacity:.35;cursor:not-allowed}
+.nav-btn--prev{background:linear-gradient(135deg,var(--terracota) 0%,var(--coral) 100%)}
+
+footer{
+  text-align:center;padding:34px 18px 48px;color:var(--texto-suave);font-size:.85rem;
+  background:var(--arena);
+}
+footer b{color:var(--mar-profundo)}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media(max-width:880px){
+  .layout{grid-template-columns:1fr;gap:22px}
+  .col-map{position:static;order:-1}
+  #map{height:42vh;min-height:300px}
+  .hero{min-height:80vh}
+  .hero__scroll{bottom:88px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== CABECERA ===================== -->
+<header class="hero">
+  <div class="hero__sun"></div>
+  <div class="hero__content">
+    <p class="hero__eyebrow" id="hero-eyebrow"></p>
+    <h1 class="hero__title" id="hero-title"></h1>
+    <p class="hero__subtitle" id="hero-subtitle"></p>
+    <div class="hero__base">🏠 <span id="hero-base"></span></div>
+  </div>
+  <div class="hero__scroll">Desliza para empezar ↓</div>
+  <svg class="waves" viewBox="0 24 150 28" preserveAspectRatio="none">
+    <defs>
+      <path id="wv" d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18 v44h-352z"/>
+    </defs>
+    <g>
+      <use href="#wv" x="48" y="0" fill="rgba(250,244,233,.7)"/>
+      <use href="#wv" x="48" y="3" fill="rgba(250,244,233,.5)"/>
+      <use href="#wv" x="48" y="6" fill="#faf4e9"/>
+    </g>
+  </svg>
+</header>
+
+<!-- ===================== LÍNEA DE TIEMPO ===================== -->
+<nav class="timeline">
+  <div class="timeline__track" id="timeline"></div>
+</nav>
+
+<!-- ===================== CONTENIDO ===================== -->
+<main class="layout">
+  <section class="col-info" id="dia-info"><!-- se rellena con JS --></section>
+  <aside class="col-map">
+    <div id="map"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:#37b3ac"></i>Playa / cala</span>
+      <span><i class="dot" style="background:#e07a5f"></i>Pueblo</span>
+      <span><i class="dot" style="background:#9b59b6"></i>Cultura / patrimonio</span>
+      <span><i class="dot" style="background:#0e4d6b"></i>Base · Palamós</span>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  Viaje a la <b>Costa Brava</b> · 6–13 julio 2026 · Hecho con cariño 🌊 ·
+  <span style="opacity:.7">Mapa © OpenStreetMap</span>
+</footer>
+
+
+<script>
+/* ════════════════════════════════════════════════════════════════════
+   ░░░  DATOS DEL VIAJE  —  EDITA AQUÍ TODO A MANO  ░░░
+   ────────────────────────────────────────────────────────────────────
+   · Cada día tiene: numero, fecha, titulo, objetivo, distancia,
+     manana, tarde, alternativa y una lista de "lugares".
+   · Cada lugar: { nombre, coords:[latitud, longitud], tipo, desc, nota }
+     tipo puede ser: "playa", "pueblo" o "cultura"
+     desc = texto que sale al pulsar el marcador.
+     nota = valoración de 1 a 10 (basada en las reseñas de Google Maps).
+     Al pulsar el marcador aparece la info, la nota y un botón
+     "Cómo llegar con Google Maps".
+   · Para mover un marcador en el mapa, cambia sus coords [lat, lng].
+   · Puedes añadir o borrar días copiando un bloque { ... } entero.
+   ════════════════════════════════════════════════════════════════════ */
+const VIAJE = {
+  titulo:    "Costa Brava 2026",
+  eyebrow:   "Nuestro viaje · 8 días",
+  subtitulo: "Del domingo 5 al domingo 12 de julio de 2026",
+  base:      { nombre:"Base en Palamós", coords:[41.8471, 3.1290] },
+
+  dias:[
+    {
+      numero:1,
+      fecha:"Dom 5 jul",
+      titulo:"Palamós natural",
+      objetivo:"Empezar cerca, sin muchos kilómetros, y descubrir el tramo más bonito de Palamós.",
+      distancia:"5–15 min en coche",
+      manana:{
+        titulo:"La Fosca, s’Alguer y Castell",
+        texto:"Primer baño cómodo en <b>La Fosca</b> y, por el camino de ronda, hasta <b>Cala s’Alguer</b> (la postal de las casitas de pescadores) y la arena amplia de <b>Platja de Castell</b>. Opción aventurera: seguir a pie hasta <b>Cala Estreta</b>, más salvaje (sin servicios: lleva agua, comida y buen calzado)."
+      },
+      tarde:{
+        titulo:"Poblado Ibérico + puerto",
+        texto:"Por la tarde, el <b>Poblado Ibérico de Castell</b> (s. VI a.C.), junto a la playa. Por la noche, vuelta a Palamós: paseo por el <b>puerto</b>, el centro y la zona del <b>Museu de la Pesca / Espai del Peix</b>."
+      },
+      alternativa:"Si llegáis cansados: La Fosca + s’Alguer + cena en Palamós. Si os apetece más naturaleza: Castell + Cala Estreta y dejad el puerto para otra noche.",
+      lugares:[
+        {nombre:"La Fosca",                coords:[41.857240,3.140870], tipo:"playa",   desc:"Amplia playa de arena dorada en Palamós, de aguas tranquilas y poco profundas, ideal para familias. Junto a ella se alzan los restos del castillo de Sant Esteve de Mar."},
+        {nombre:"Cala s’Alguer",           coords:[41.862130,3.151920], tipo:"playa",   desc:"Pequeña cala de cantos rodados famosa por sus pintorescas barracas de pescadores de colores, conjunto único de la Costa Brava. Se accede a pie por el camino de ronda."},
+        {nombre:"Platja de Castell",       coords:[41.862850,3.155800], tipo:"playa",   desc:"Una de las pocas playas vírgenes de la Costa Brava, salvada de la urbanización por referéndum. Más de 300 metros de arena fina rodeados de pinares y campos."},
+        {nombre:"Cala Estreta",            coords:[41.865713,3.173190], tipo:"playa",   desc:"Cala remota y salvaje de aguas cristalinas en el paraje de Cap Roig, sin servicios. Se llega caminando por el camino de ronda."},
+        {nombre:"Poblat Ibèric de Castell",coords:[41.863600,3.160200], tipo:"cultura", desc:"Poblado ibérico de los indigetes habitado desde el siglo VI a.C., sobre la playa de Castell. Bien de Interés Cultural con vistas espectaculares al mar."},
+        {nombre:"Port de Palamós",         coords:[41.846900,3.129800], tipo:"pueblo",  desc:"Histórico puerto pesquero y deportivo, célebre por su gamba roja. La subasta de pescado y el Museo de la Pesca acercan la tradición marinera del Empordà."}
+      ]
+    },
+    {
+      numero:2,
+      fecha:"Lun 6 jul",
+      titulo:"Calella, Llafranc y Cap Roig",
+      objetivo:"Uno de los días más equilibrados: calas, pueblos marineros, miradores y jardines.",
+      distancia:"25–30 min en coche",
+      manana:{
+        titulo:"Calella de Palafrugell / El Golfet",
+        texto:"Empieza en <b>El Golfet</b> (cala más apartada) y camina por el camino de ronda hasta <b>Calella de Palafrugell</b>, o aparca directamente y báñate en <b>Port Bo</b> o <b>El Canadell</b>. Tramo del GR-92 con acantilados, escaleras y pasos junto al mar."
+      },
+      tarde:{
+        titulo:"Sant Sebastià y Jardines de Cap Roig",
+        texto:"Sube al <b>Faro de Sant Sebastià</b> en Llafranc (mirador, torre y ermita; en julio mejor en coche). Al final del día, los <b>Jardines de Cap Roig</b>: botánica, esculturas y vistas al mar (en verano suelen abrir hasta las 20:00)."
+      },
+      alternativa:"Si El Golfet está lleno, cambia la mañana a Llafranc o Tamariu. Si os gusta la música, revisa el Festival de Cap Roig (3 jul – 18 ago 2026).",
+      lugares:[
+        {nombre:"El Golfet",               coords:[41.881500,3.188700], tipo:"playa",   desc:"Recoleta cala de cantos y rocas al pie de los jardines de Cap Roig, de aguas transparentes. Punto de buceo y snorkel rodeado de acantilados y pinos."},
+        {nombre:"Calella de Palafrugell",  coords:[41.886400,3.181900], tipo:"pueblo",  desc:"Encantador pueblo marinero de casas blancas, arcos blanqueados y barcas en la arena. Cada julio acoge la popular cantada de habaneras junto al mar."},
+        {nombre:"Llafranc",                coords:[41.892600,3.193400], tipo:"pueblo",  desc:"Elegante villa costera con una playa de arena fina y un paseo marítimo animado. Su bahía resguardada y su puerto deportivo la hacen perfecta para un baño tranquilo."},
+        {nombre:"Far de Sant Sebastià",    coords:[41.897600,3.207200], tipo:"cultura", desc:"Faro del siglo XIX encaramado a 168 metros sobre el mar, con un mirador de vistas inolvidables. Junto a él hay un poblado ibérico, una ermita y un hotel."},
+        {nombre:"Jardins de Cap Roig",     coords:[41.879400,3.183600], tipo:"cultura", desc:"Espectacular jardín botánico con más de 1.000 especies sobre acantilados, en torno a un castillo de principios del siglo XX. En verano acoge un prestigioso festival de música."}
+      ]
+    },
+    {
+      numero:3,
+      fecha:"Mar 7 jul",
+      titulo:"Begur y sus calas",
+      objetivo:"Conocer las calas más famosas de Begur y su casco histórico.",
+      distancia:"35–45 min en coche",
+      manana:{
+        titulo:"Aiguablava, Fornells o Sa Riera",
+        texto:"Día de salir muy temprano (~8:00). 1ª opción <b>Aiguablava</b>, por el color del agua (baño, snorkel y paseo por <b>Fornells</b>). 2ª <b>Sa Riera</b>, la más grande. 3ª <b>Sa Tuna</b>, preciosa pero pequeña. Truco: aparca en Begur pueblo y usa el <b>bus de playas</b>."
+      },
+      tarde:{
+        titulo:"Casco histórico + Sa Tuna",
+        texto:"Casco histórico de <b>Begur</b>: sube al castillo, pasea por el centro y sigue la ruta de las <b>casas indianas</b>. Al atardecer, baja a <b>Sa Tuna</b> o Aiguafreda para una última foto o un baño corto."
+      },
+      alternativa:"Plan cómodo: Sa Riera por la mañana + Begur por la tarde. Plan más bonito pero exigente: Aiguablava + Fornells + Platja Fonda (ojo a las escaleras con calor).",
+      lugares:[
+        {nombre:"Aiguablava",   coords:[41.9360,3.2120], tipo:"playa"},
+        {nombre:"Fornells",     coords:[41.9335,3.2130], tipo:"playa"},
+        {nombre:"Sa Riera",     coords:[41.9670,3.2150], tipo:"playa"},
+        {nombre:"Sa Tuna",      coords:[41.9570,3.2300], tipo:"playa"},
+        {nombre:"Begur (pueblo i castell)",coords:[41.9542,3.2073], tipo:"pueblo"}
+      ]
+    },
+    {
+      numero:4,
+      fecha:"Jue 9 jul",
+      titulo:"Illes Medes y Pals",
+      objetivo:"Mar por la mañana y pueblo medieval por la tarde.",
+      distancia:"45–55 min a L’Estartit",
+      manana:{
+        titulo:"L’Estartit e Illes Medes",
+        texto:"Excursión a las <b>Illes Medes</b> desde <b>L’Estartit</b>: barco con visión submarina, snorkel o kayak. Una de las reservas marinas más importantes del Mediterráneo occidental. Sin barco: <b>Platja Gran</b> de L’Estartit o <b>Cala Montgó</b>."
+      },
+      tarde:{
+        titulo:"Pals medieval",
+        texto:"Tarde en <b>Pals</b>: casco empedrado, recinto gótico, iglesia, miradores y la <b>Torre de les Hores</b>. Se visita tranquilamente en 1–2 horas."
+      },
+      alternativa:"Arqueología: cambia Pals por Ullastret, el gran yacimiento íbero (en verano mar–dom 10:00–20:00, lunes cierra). Más playa: paseo por Torroella de Montgrí + segunda sesión en L’Estartit.",
+      lugares:[
+        {nombre:"L’Estartit",     coords:[42.0520,3.2010], tipo:"playa"},
+        {nombre:"Illes Medes",    coords:[42.0450,3.2250], tipo:"playa"},
+        {nombre:"Pals",           coords:[41.9710,3.1470], tipo:"pueblo"},
+        {nombre:"Ullastret (alt.)",coords:[42.0050,3.0790], tipo:"cultura"}
+      ]
+    },
+    {
+      numero:5,
+      fecha:"Vie 10 jul",
+      titulo:"Tossa de Mar",
+      objetivo:"Una excursión algo más lejana pero muy completa (mejor en viernes, no en finde).",
+      distancia:"1 h – 1 h 15 min",
+      manana:{
+        titulo:"Cala Pola o Cala Giverola",
+        texto:"El día con más coche. <b>Cala Pola</b> (a ~4 km de Tossa, pequeña, arena gruesa, chiringuito) o <b>Cala Giverola</b> (aguas claras, pinos y acantilados, más servicios; aparcamiento de pago)."
+      },
+      tarde:{
+        titulo:"Vila Vella de Tossa",
+        texto:"La <b>Vila Vella</b>: el único recinto medieval fortificado que se conserva en la costa catalana (monumento desde 1931). Pasea por las murallas, sube al mirador del faro y baja a <b>Es Codolar</b>."
+      },
+      alternativa:"Si no queréis conducir tanto: Sant Antoni de Calonge + Platja d’Aro + Cala del Pi, mucho más cerca. O día completo en Tossa, cenando temprano allí.",
+      lugares:[
+        {nombre:"Cala Pola",          coords:[41.7370,2.9510], tipo:"playa"},
+        {nombre:"Cala Giverola",      coords:[41.7450,2.9570], tipo:"playa"},
+        {nombre:"Vila Vella de Tossa",coords:[41.7185,2.9330], tipo:"cultura"}
+      ]
+    },
+    {
+      numero:6,
+      fecha:"Sáb 11 jul",
+      titulo:"S’Agaró y Sant Feliu",
+      objetivo:"Evitar grandes desplazamientos en sábado y hacer un tramo de costa muy elegante.",
+      distancia:"25–35 min en coche",
+      manana:{
+        titulo:"Sa Conca y camino de ronda",
+        texto:"<b>S’Agaró</b>: empieza en <b>Sant Pol</b> (familiar) o en <b>Sa Conca</b> (bandera azul). Lo mejor es el <b>camino de ronda de S’Agaró</b> entre ambas (~2 km, muy escénico, con arquitectura señorial y calas)."
+      },
+      tarde:{
+        titulo:"Sant Feliu de Guíxols",
+        texto:"Por la tarde, <b>Sant Feliu de Guíxols</b>: puerto, paseo marítimo y el <b>Monestir</b> con la famosa <b>Porta Ferrada</b>. De noche: Festival Porta Ferrada (11 jul 2026: «Fuego», de Gades y Saura, 22:00) o concierto del Festival de Cap Roig (Anastacia esa noche)."
+      },
+      alternativa:"Sábado tranquilo: Sa Conca + camino de ronda + cena en Palamós. Más playa: Cala del Pi o Cala Sa Cova en Platja d’Aro (en julio, muy concurridas).",
+      lugares:[
+        {nombre:"Sant Pol",                coords:[41.7920,3.0580], tipo:"playa"},
+        {nombre:"Sa Conca",                coords:[41.7875,3.0600], tipo:"playa"},
+        {nombre:"S’Agaró (camí de ronda)", coords:[41.7895,3.0560], tipo:"cultura"},
+        {nombre:"Sant Feliu de Guíxols",   coords:[41.7800,3.0270], tipo:"pueblo"}
+      ]
+    },
+    {
+      numero:7,
+      fecha:"Dom 12 jul",
+      titulo:"Tamariu y pueblos medievales",
+      objetivo:"Una mañana de cala y una tarde de pueblos del interior del Baix Empordà.",
+      distancia:"30–45 min en coche",
+      manana:{
+        titulo:"Tamariu y Aigua Xelida",
+        texto:"<b>Tamariu</b>: playa bonita, pueblo pequeño y servicios. Llega pronto; si el mar está tranquilo, salida en kayak o acercamiento a <b>Aigua Xelida</b>, una de las calas más fotogénicas de Palafrugell."
+      },
+      tarde:{
+        titulo:"Peratallada, Monells y La Bisbal",
+        texto:"Cuando baje el calor, al interior: <b>Peratallada</b>, uno de los conjuntos medievales top de Cataluña (murallas, foso, castillo y calles de piedra). Añade <b>Monells</b> (pequeño y encantador) o <b>La Bisbal d’Empordà</b> (cerámica y artesanía)."
+      },
+      alternativa:"Dalí: cambia Monells/La Bisbal por el Castillo Gala Dalí de Púbol. Playa: si Tamariu está lleno, Llafranc o Castell; más salvaje, Cala Pedrosa (andando).",
+      lugares:[
+        {nombre:"Tamariu",              coords:[41.9160,3.2100], tipo:"playa"},
+        {nombre:"Aigua Xelida",         coords:[41.9230,3.2140], tipo:"playa"},
+        {nombre:"Peratallada",          coords:[41.9890,3.0930], tipo:"pueblo"},
+        {nombre:"Monells",              coords:[41.9780,2.9910], tipo:"pueblo"},
+        {nombre:"La Bisbal d’Empordà",  coords:[41.9590,3.0380], tipo:"pueblo"}
+      ]
+    },
+    {
+      numero:8,
+      fecha:"Lun 13 jul",
+      titulo:"Cadaqués o Girona",
+      objetivo:"Último día con dos planes: la gran excursión al norte (A) o un cierre tranquilo (B).",
+      distancia:"A: 1h45–2h15 · B: 45–55 min",
+      manana:{
+        titulo:"Opción A · Cadaqués y Portlligat",
+        texto:"Salid sobre las 7:30 a <b>Cadaqués</b>: paseo por el pueblo, baño corto y la <b>Casa Salvador Dalí de Portlligat</b> (reserva con antelación; a ~1,5 km del pueblo a pie)."
+      },
+      tarde:{
+        titulo:"Opción A · Cap de Creus",
+        texto:"Por la tarde, <b>Cap de Creus</b>. Verano 2026: <b>lanzadera</b> desde Corral d’en Morell hasta la Punta (6 jun–31 ago, 8:00–23:00) y restricciones de coche al faro en horas centrales. Aparca, usa la lanzadera y disfruta del <b>atardecer</b>. Playa alternativa: <b>Cala Montjoi</b> (Roses)."
+      },
+      alternativa:"Opción B · Girona + descanso: mañana en Girona (catedral, call jueu, Sant Feliu, casas del Onyar y muralla), comida allí y vuelta a media tarde a Palamós para un último baño en La Fosca o Castell. Más relajado si el día anterior acabáis tarde.",
+      lugares:[
+        {nombre:"Cadaqués",        coords:[42.2880,3.2770], tipo:"pueblo"},
+        {nombre:"Portlligat (Casa Dalí)",coords:[42.2930,3.2880], tipo:"cultura"},
+        {nombre:"Cap de Creus",    coords:[42.3190,3.3190], tipo:"playa"},
+        {nombre:"Cala Montjoi",    coords:[42.2350,3.2180], tipo:"playa"},
+        {nombre:"Girona (opción B)",coords:[41.9840,2.8240], tipo:"cultura"}
+      ]
+    }
+  ]
+};
+
+/* ════════════════════════════════════════════════════════════════════
+   ░░░  LÓGICA  (normalmente no hace falta tocar nada de aquí abajo)  ░░░
+   ════════════════════════════════════════════════════════════════════ */
+const COLORES = { playa:"#37b3ac", pueblo:"#e07a5f", cultura:"#9b59b6", base:"#0e4d6b" };
+const ICONOS  = { playa:"🏖️", pueblo:"🏘️", cultura:"🏛️" };
+
+// --- Cabecera ---
+document.getElementById("hero-eyebrow").textContent  = VIAJE.eyebrow;
+document.getElementById("hero-title").textContent    = VIAJE.titulo;
+document.getElementById("hero-subtitle").textContent = VIAJE.subtitulo;
+document.getElementById("hero-base").textContent     = VIAJE.base.nombre;
+document.title = VIAJE.titulo + " · Nuestro viaje";
+
+// --- Mapa ---
+const map = L.map("map",{scrollWheelZoom:false}).setView(VIAJE.base.coords, 10);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  maxZoom:18, attribution:"© OpenStreetMap"
+}).addTo(map);
+map.on("click",()=>map.scrollWheelZoom.enable());
+
+// Marcador de la base (siempre visible)
+function pin(color){
+  return L.divIcon({
+    className:"",
+    html:`<div style="width:20px;height:20px;border-radius:50% 50% 50% 0;
+      background:${color};transform:rotate(-45deg);
+      border:2.5px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.35)"></div>`,
+    iconSize:[20,20], iconAnchor:[10,18], popupAnchor:[0,-18]
+  });
+}
+L.marker(VIAJE.base.coords,{icon:pin(COLORES.base),zIndexOffset:1000})
+ .addTo(map).bindPopup(`<div class="popup">
+    <b>🏠 ${VIAJE.base.nombre}</b>
+    <span class="popup-tipo">Alojamiento</span>
+    <a class="popup-link" href="https://www.google.com/maps/dir/?api=1&destination=${VIAJE.base.coords[0]},${VIAJE.base.coords[1]}" target="_blank" rel="noopener">🧭 Cómo llegar</a>
+  </div>`,{maxWidth:280});
+
+let capaDia = L.layerGroup().addTo(map);
+
+// --- Línea de tiempo (chips) ---
+const tl = document.getElementById("timeline");
+VIAJE.dias.forEach((d,i)=>{
+  const b = document.createElement("button");
+  b.className = "day-chip";
+  b.innerHTML = `<div class="day-chip__n">Día ${d.numero}</div>
+                 <div class="day-chip__date">${d.fecha}</div>
+                 <div class="day-chip__title">${d.titulo}</div>`;
+  b.onclick = ()=>mostrarDia(i);
+  tl.appendChild(b);
+});
+
+// --- Mostrar un día ---
+let actual = -1;
+function mostrarDia(i){
+  if(i<0 || i>=VIAJE.dias.length) return;
+  actual = i;
+  const d = VIAJE.dias[i];
+
+  // chips
+  [...tl.children].forEach((c,k)=>c.classList.toggle("active",k===i));
+  tl.children[i].scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"});
+
+  // contenido
+  const info = document.getElementById("dia-info");
+  info.innerHTML = `
+    <div class="day-head">
+      <span class="day-head__tag">Día ${d.numero} · ${d.fecha}</span>
+      <h2 class="day-head__title">${d.titulo}</h2>
+      <div class="day-head__meta">
+        <span class="meta-pill">🚗 ${d.distancia}</span>
+        <span class="meta-pill">📍 ${d.lugares.length} lugares</span>
+      </div>
+      <p class="day-head__objetivo">${d.objetivo}</p>
+    </div>
+
+    <div class="bloque bloque--manana">
+      <div class="bloque__head">
+        <div class="bloque__icon">☀️</div>
+        <div>
+          <div class="bloque__label">Mañana</div>
+          <div class="bloque__title">${d.manana.titulo}</div>
+        </div>
+      </div>
+      <p class="bloque__text">${d.manana.texto}</p>
+    </div>
+
+    <div class="bloque bloque--tarde">
+      <div class="bloque__head">
+        <div class="bloque__icon">🌅</div>
+        <div>
+          <div class="bloque__label">Tarde / noche</div>
+          <div class="bloque__title">${d.tarde.titulo}</div>
+        </div>
+      </div>
+      <p class="bloque__text">${d.tarde.texto}</p>
+    </div>
+
+    <details class="alt">
+      <summary>💡 Ver alternativas del día <span class="chev">▾</span></summary>
+      <div class="alt__body">${d.alternativa}</div>
+    </details>
+
+    <div class="nav-btns">
+      <button class="nav-btn nav-btn--prev" id="btn-prev">← Día anterior</button>
+      <button class="nav-btn" id="btn-next">Día siguiente →</button>
+    </div>
+  `;
+  info.classList.remove("fade-day"); void info.offsetWidth; info.classList.add("fade-day");
+
+  document.getElementById("btn-prev").onclick = ()=>mostrarDia(i-1);
+  document.getElementById("btn-next").onclick = ()=>mostrarDia(i+1);
+  document.getElementById("btn-prev").disabled = (i===0);
+  document.getElementById("btn-next").disabled = (i===VIAJE.dias.length-1);
+
+  // mapa: marcadores del día
+  capaDia.clearLayers();
+  const puntos = [];
+  d.lugares.forEach(l=>{
+    const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${l.coords[0]},${l.coords[1]}`;
+    const html = `<div class="popup">
+        <b>${ICONOS[l.tipo]||"📍"} ${l.nombre}</b>
+        <span class="popup-tipo">${l.tipo}</span>
+        ${l.desc ? `<p class="popup-desc">${l.desc}</p>` : ""}
+        <a class="popup-link" href="${gmaps}" target="_blank" rel="noopener">🧭 Cómo llegar</a>
+      </div>`;
+    const m = L.marker(l.coords,{icon:pin(COLORES[l.tipo]||"#888")})
+      .bindPopup(html,{maxWidth:280});
+    capaDia.addLayer(m);
+    puntos.push(l.coords);
+  });
+  puntos.push(VIAJE.base.coords);
+  if(puntos.length){
+    map.flyToBounds(L.latLngBounds(puntos).pad(0.25),{duration:.8,maxZoom:13});
+  }
+}
+
+// --- Teclado: flechas izquierda/derecha ---
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowRight") mostrarDia(actual+1);
+  if(e.key==="ArrowLeft")  mostrarDia(actual-1);
+});
+
+// Arrancar en el Día 1
+mostrarDia(0);
+</script>
+</body>
+</html>
